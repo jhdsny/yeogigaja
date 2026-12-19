@@ -162,7 +162,7 @@ function cardHtml(place, reasons, opts = {}) {
     place.indoor || '',
     place.price_level ? '₩'.repeat(place.price_level) : '',
   ].filter(Boolean).join(' · ');
-  const imgHtml = place.image
+  const imgHtml = place.image && !place.bundle_id
     ? `<a class="card-img-link" href="${esc(place.url)}" target="_blank" rel="noopener" aria-label="원본 릴스 보기">
         <img class="card-img" src="${esc(place.image)}" alt="" loading="lazy" onerror="this.closest('.card-img-link').remove()">
         <span class="play-overlay">${icon('play')}</span>
@@ -636,33 +636,6 @@ function updatePinLabels() {
   }
 }
 
-/* OpenFreeMap "liberty" (no API key), softened toward the Muse-space map:
-   cream background, pale water/parks, white roads, faint labels, no POI clutter. */
-async function softMapStyle() {
-  const res = await fetch('https://tiles.openfreemap.org/styles/liberty');
-  if (!res.ok) throw new Error('style load failed');
-  const style = await res.json();
-  const drop = /^(poi_|building-3d|natural_earth|road_one_way|highway-shield|road_shield|airport)/;
-  style.layers = style.layers.filter((l) => !drop.test(l.id));
-  for (const layer of style.layers) {
-    const paint = layer.paint || (layer.paint = {});
-    if (layer.id === 'background') paint['background-color'] = '#f7f1e5';
-    else if (layer.id === 'water') paint['fill-color'] = '#a8d8f0';
-    else if (layer.id === 'park') { paint['fill-color'] = '#cdeac0'; paint['fill-opacity'] = 0.75; paint['fill-outline-color'] = 'rgba(160,210,150,.5)'; }
-    else if (layer.id.startsWith('landcover_wood') || layer.id.startsWith('landcover_grass')) paint['fill-opacity'] = 0.35;
-    else if (layer.id === 'landuse_residential') paint['fill-color'] = 'hsla(40,45%,92%,0.55)';
-    else if (layer.id === 'building') { paint['fill-color'] = 'hsl(38,25%,90%)'; paint['fill-outline-color'] = 'hsla(38,20%,82%,0.5)'; }
-    else if (layer.type === 'line' && /casing/.test(layer.id)) paint['line-color'] = '#e3d5bd';
-    else if (layer.type === 'line' && /(motorway|trunk_primary|secondary_tertiary|_link)/.test(layer.id) && !/rail/.test(layer.id)) paint['line-color'] = '#ffffff';
-    else if (layer.type === 'symbol') {
-      paint['text-color'] = '#9a8f7d';
-      paint['text-halo-color'] = 'rgba(247,241,229,.85)';
-      paint['text-opacity'] = 0.85;
-    }
-  }
-  return style;
-}
-
 function initMap() {
   if (state.map || typeof maplibregl === 'undefined') return;
   state.mapReady = false;
@@ -670,16 +643,14 @@ function initMap() {
     container: 'map',
     style: 'https://tiles.openfreemap.org/styles/liberty',
     center: [126.9918, 37.5519],
-    zoom: 10.6,
+    zoom: 11,
     scrollZoom: false,
     attributionControl: { compact: true },
   });
   state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-  state.map.on('load', () => { state.mapReady = true; renderBrowse(); });
+  state.map.on('load', () => { state.mapReady = true; state.map.resize(); renderBrowse(); });
   state.map.on('zoomend', updatePinLabels);
   state.map.on('moveend', updatePinLabels);
-  // Swap in the softened style once fetched (markers are DOM, unaffected).
-  softMapStyle().then((style) => state.map.setStyle(style)).catch(() => {});
 }
 
 function renderBrowse() {
