@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>여기 가자! 데이트</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <span class="badge-pill" id="headerBadge"></span>
+    <h1>오늘은 어디 갈까?</h1>
+    <p class="subtitle" id="subtitle">서로 보내둔 릴스 152곳</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button id="tabQuiz" class="tab active" role="tab"></button>
+    <button id="tabBrowse" class="tab" role="tab"></button>
+  </nav>
+
+  <main id="app">
+    <section id="pageQuiz" class="page">
+      <div id="quizBox"></div>
+      <div id="quizResult"></div>
+    </section>
+
+    <section id="pageBrowse" class="page" hidden>
+      <div class="map-card">
+        <div id="map"></div>
+        <p id="mapNotice" class="map-notice"></p>
+      </div>
+      <div class="search-box">
+        <span id="searchIcon"></span>
+        <input id="searchInput" type="search" placeholder="장소, 동네, 분위기로 검색">
+      </div>
+      <div class="course-bar">
+        <p class="course-bar-label">동네 골라서 하루 코스 짜기</p>
+        <div class="chip-row" id="courseChips"></div>
+      </div>
+      <div class="chip-row" id="categoryFilters"></div>
+      <div class="select-row">
+        <select id="areaSelect" aria-label="지역"></select>
+        <select id="indoorSelect" aria-label="실내외">
+          <option value="">실내/실외 전체</option>
+          <option value="실내">실내</option>
+          <option value="실외">실외</option>
+          <option value="둘다">둘다 가능</option>
+        </select>
+      </div>
+      <div class="chip-row" id="priceFilters"></div>
+      <p id="browseCount" class="browse-count"></p>
+      <div id="browseList" class="card-grid browse-grid"></div>
+      <button id="moreBtn" class="more-btn" hidden></button>
+    </section>
+  </main>
+
+  <footer class="footer">장소 정보는 릴스 내용으로 분류한 것이라 실제와 다를 수 있어요. 가기 전에 원본 릴스로 한 번 확인해 주세요.</footer>
+</div>
+
+<div id="courseOverlay" class="course-overlay" hidden>
+  <div class="course-sheet">
+    <div class="course-head">
+      <div>
+        <h2 id="courseTitle"></h2>
+        <p id="courseSub" class="course-sub"></p>
+      </div>
+      <button id="courseClose" class="course-close" aria-label="닫기">✕</button>
+    </div>
+    <div id="courseSteps" class="course-steps"></div>
+    <button id="courseReroll" class="next-btn">다른 코스로 다시 뽑기</button>
+  </div>
+</div>
+
+<p id="toast" class="toast" role="status"></p>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+.data/
+.env
+.env.*
+!.env.example
+.vercel/
+
+# 장소 사진은 Vercel Blob 공개 URL 참조 (README 참고)
+public/thumbs/

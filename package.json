@@ -1,0 +1,1 @@
+{"dependencies":{"@vercel/blob":"latest"},"description":"여기 가자! 데이트 장소 공유 사이트","engines":{"node":">=18"},"name":"yeogi-gaja-date","private":true,"scripts":{"dev":"node server.js","start":"node server.js"},"version":"1.0.0"}
