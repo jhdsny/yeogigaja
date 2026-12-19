@@ -38,7 +38,7 @@ svg.ic{width:17px; height:17px; flex:none; vertical-align:-3px}
 /* tabs */
 .tabs{
   position:sticky; top:8px; z-index:500;
-  display:grid; grid-template-columns:1fr 1fr; gap:4px;
+  display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px;
   background:var(--surface); padding:4px; border-radius:999px;
   box-shadow:var(--shadow-tab); margin-bottom:22px;
 }
@@ -163,10 +163,10 @@ svg.ic{width:17px; height:17px; flex:none; vertical-align:-3px}
 /* browse */
 .map-card{background:var(--surface); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow-card); margin-bottom:16px}
 #map{height:320px; width:100%; z-index:0; background:#f6f1ea; font-family:inherit}
-#map .map-tiles{filter:saturate(.72) brightness(1.05) contrast(.95)}
+#map .map-tiles{filter:saturate(.52) brightness(1.07) contrast(.92) sepia(.16)}
 @media (prefers-color-scheme:dark){
   #map{background:#241a1e}
-  #map .map-tiles{filter:saturate(.55) brightness(.8) contrast(.95)}
+  #map .map-tiles{filter:saturate(.42) brightness(.78) contrast(.95) sepia(.12)}
 }
 /* leaflet controls, matched to the site's pill style */
 #map .leaflet-bar{border:0; border-radius:14px; overflow:hidden; box-shadow:0 2px 12px rgba(120,40,50,.18)}
@@ -256,9 +256,13 @@ svg.ic{width:17px; height:17px; flex:none; vertical-align:-3px}
 @media (prefers-color-scheme:dark){.toast-action{color:var(--accent)}}
 
 /* course */
-.course-bar{margin-bottom:14px}
-.course-bar-label{font-size:14px; font-weight:800; color:var(--dim); margin:0 0 8px}
-.course-chip{background:var(--surface-alt); color:var(--accent)}
+.course-page-title{font-size:30px; line-height:1.25; font-weight:900; letter-spacing:-.02em; margin:4px 0 10px}
+.course-page-desc{font-size:14px; font-weight:600; color:var(--dim); line-height:1.65; margin:0 0 18px; word-break:keep-all}
+.course-chip{background:var(--surface); color:var(--text); box-shadow:var(--shadow-tile)}
+@media (max-width:480px){
+  .tab{font-size:14px; gap:5px; white-space:nowrap}
+  .tab .ic{width:16px; height:16px}
+}
 .course-overlay{
   position:fixed; inset:0; z-index:900; overflow-y:auto;
   background:rgba(43,27,34,.45); padding:18px 12px 40px;

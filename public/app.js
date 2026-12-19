@@ -21,6 +21,7 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
   dices: '<rect width="12" height="12" x="2" y="10" rx="2"/><path d="m17.92 14 3.5-3.5a2.12 2.12 0 0 0 0-3L17.5 3.5a2.12 2.12 0 0 0-3 0L10 8"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>',
   pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
@@ -83,9 +84,11 @@ function updateSubtitle() {
   const active = visiblePlaces();
   const want = active.filter((p) => markOf(p.id).want).length;
   const visited = active.filter((p) => markOf(p.id).visited).length;
-  let text = `서로 보내둔 릴스에서 모은 ${active.length}곳`;
+  const deleted = state.places.filter((p) => !p.is_bundle && markOf(p.id).deleted).length;
+  let text = `서로 보내둔 릴스 ${active.length}곳`;
   if (want) text += ` · 찜 ${want}곳`;
   if (visited) text += ` · 다녀옴 ${visited}곳`;
+  if (deleted) text += ` · 삭제 ${deleted}곳`;
   $('#subtitle').textContent = text;
 }
 
@@ -459,9 +462,10 @@ function renderCourseChips() {
   if (!box) return;
   const groups = COURSE_GROUPS
     .map((g) => ({ ...g, count: coursePool(g).length }))
-    .filter((g) => g.count >= 3);
+    .filter((g) => g.count >= 3)
+    .sort((a, b) => b.count - a.count);
   box.innerHTML = groups.map((g, i) =>
-    `<button class="chip course-chip" data-course="${i}">${esc(g.name)} 코스 · ${g.count}곳</button>`).join('');
+    `<button class="chip course-chip" data-course="${i}">${esc(g.name)} ${g.count}</button>`).join('');
   box.querySelectorAll('[data-course]').forEach((btn) => {
     btn.addEventListener('click', () => openCourse(groups[Number(btn.dataset.course)]));
   });
@@ -634,11 +638,10 @@ function initMap() {
   state.map = L.map('map', { scrollWheelZoom: false }).setView([37.5519, 126.9918], 11);
   state.map.attributionControl.setPrefix(false);
   state.map.on('zoomend moveend', updatePinLabels);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20,
-    subdomains: 'abcd',
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
     className: 'map-tiles',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(state.map);
 }
 
@@ -720,9 +723,12 @@ function renderAllCards() {
 function showPage(which) {
   state.page = which;
   $('#pageQuiz').hidden = which !== 'quiz';
+  $('#pageCourse').hidden = which !== 'course';
   $('#pageBrowse').hidden = which !== 'browse';
   $('#tabQuiz').classList.toggle('active', which === 'quiz');
+  $('#tabCourse').classList.toggle('active', which === 'course');
   $('#tabBrowse').classList.toggle('active', which === 'browse');
+  if (which === 'course') renderCourseChips();
   if (which === 'browse') {
     initMap();
     renderBrowse();
@@ -733,9 +739,11 @@ function showPage(which) {
 async function boot() {
   $('#headerBadge').innerHTML = `${icon('compass')}여기 가자! 방에서 모은 데이트 후보`;
   $('#tabQuiz').innerHTML = `${icon('dices')}오늘 뭐하지`;
+  $('#tabCourse').innerHTML = `${icon('route')}코스 짜기`;
   $('#tabBrowse').innerHTML = `${icon('pin')}전체 둘러보기`;
   $('#searchIcon').innerHTML = icon('search');
   $('#tabQuiz').addEventListener('click', () => showPage('quiz'));
+  $('#tabCourse').addEventListener('click', () => showPage('course'));
   $('#tabBrowse').addEventListener('click', () => showPage('browse'));
 
   const [placesRes, marksRes] = await Promise.all([fetch('/api/places'), fetch('/api/marks')]);

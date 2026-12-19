@@ -18,6 +18,7 @@
 
   <nav class="tabs" role="tablist">
     <button id="tabQuiz" class="tab active" role="tab"></button>
+    <button id="tabCourse" class="tab" role="tab"></button>
     <button id="tabBrowse" class="tab" role="tab"></button>
   </nav>
 
@@ -25,6 +26,12 @@
     <section id="pageQuiz" class="page">
       <div id="quizBox"></div>
       <div id="quizResult"></div>
+    </section>
+
+    <section id="pageCourse" class="page" hidden>
+      <h2 class="course-page-title">어느 동네로 갈까?</h2>
+      <p class="course-page-desc">동네를 고르면 점심 → 카페 → 놀거리 → 산책 → 저녁 순서로 하루 코스를 짜줘요. 같은 동네를 우선으로, 부족하면 근처 동네까지 넓혀서 골라요.</p>
+      <div class="chip-row" id="courseChips"></div>
     </section>
 
     <section id="pageBrowse" class="page" hidden>
@@ -35,10 +42,6 @@
       <div class="search-box">
         <span id="searchIcon"></span>
         <input id="searchInput" type="search" placeholder="장소, 동네, 분위기로 검색">
-      </div>
-      <div class="course-bar">
-        <p class="course-bar-label">동네 골라서 하루 코스 짜기</p>
-        <div class="chip-row" id="courseChips"></div>
       </div>
       <div class="chip-row" id="categoryFilters"></div>
       <div class="select-row">
