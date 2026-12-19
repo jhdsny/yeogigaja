@@ -142,7 +142,10 @@ document.addEventListener('click', (e) => {
     const id = pinBtn.dataset.pin;
     $('#map').scrollIntoView({ behavior: 'smooth', block: 'center' });
     const marker = state.markers[id];
-    if (marker) setTimeout(() => marker.openPopup(), 450);
+    if (marker && state.map) {
+      state.map.flyTo({ center: marker._lngLat, zoom: Math.max(state.map.getZoom(), 13), duration: 700 });
+      setTimeout(() => marker.togglePopup(), 750);
+    }
   }
 });
 
@@ -592,11 +595,11 @@ function initBrowseFilters() {
 }
 
 function labelWidth(text) {
-  let w = 16; // pill padding + border
+  let w = 4;
   for (const ch of text) {
     if (ch === ' ') w += 4;
-    else if (ch.charCodeAt(0) > 0x2000) w += 11; // Hangul / wide chars at 11px
-    else w += 6.5;
+    else if (ch.charCodeAt(0) > 0x2000) w += 12; // Hangul / wide chars at 12px
+    else w += 7;
   }
   return w;
 }
@@ -604,22 +607,23 @@ function labelWidth(text) {
 function updatePinLabels() {
   if (!state.map) return;
   const zoom = state.map.getZoom();
-  const size = state.map.getSize();
+  const container = state.map.getContainer();
+  const size = { x: container.clientWidth, y: container.clientHeight };
   const entries = Object.entries(state.markers).map(([id, marker], i) => {
-    const pt = state.map.latLngToContainerPoint(marker.getLatLng());
+    const pt = state.map.project(marker._lngLat);
     const mark = markOf(id);
     return { id, marker, pt, i, priority: (mark.want ? 0 : 1) + (mark.visited ? 2 : 0) };
   });
   const inView = entries.filter(({ pt }) => pt.x > -20 && pt.x < size.x + 20 && pt.y > -20 && pt.y < size.y + 20);
-  // Strict gate: at the default zoom with many pins, show dots only.
   // Labels appear when zoomed in, or when a filter leaves few pins.
-  const labelsAllowed = zoom >= 13 || inView.length <= 18 || (zoom >= 12 && inView.length <= 45);
+  // (MapLibre zoom runs ~1 below Leaflet for the same view.)
+  const labelsAllowed = zoom >= 12 || inView.length <= 18 || (zoom >= 11 && inView.length <= 45);
   const accepted = [];
   if (labelsAllowed) {
     const sorted = [...inView].sort((a, b) => a.priority - b.priority || a.i - b.i);
     for (const e of sorted) {
       const w = labelWidth(e.marker._pinLabel || '');
-      const rect = { x1: e.pt.x - w / 2, x2: e.pt.x + w / 2, y1: e.pt.y + 9, y2: e.pt.y + 29 };
+      const rect = { x1: e.pt.x - w / 2, x2: e.pt.x + w / 2, y1: e.pt.y + 10, y2: e.pt.y + 28 };
       if (rect.x1 < 2 || rect.x2 > size.x - 2 || rect.y2 > size.y - 2) continue;
       const collides = accepted.some((r) =>
         rect.x1 < r.x2 + 4 && rect.x2 > r.x1 - 4 && rect.y1 < r.y2 + 3 && rect.y2 > r.y1 - 3);
@@ -628,21 +632,54 @@ function updatePinLabels() {
   }
   const showIds = new Set(accepted.map((r) => r.id));
   for (const e of entries) {
-    const el = e.marker.getElement();
-    if (el) el.classList.toggle('label-on', showIds.has(e.id));
+    e.marker._el.classList.toggle('label-on', showIds.has(e.id));
   }
 }
 
+/* OpenFreeMap "liberty" (no API key), softened toward the Muse-space map:
+   cream background, pale water/parks, white roads, faint labels, no POI clutter. */
+async function softMapStyle() {
+  const res = await fetch('https://tiles.openfreemap.org/styles/liberty');
+  if (!res.ok) throw new Error('style load failed');
+  const style = await res.json();
+  const drop = /^(poi_|building-3d|natural_earth|road_one_way|highway-shield|road_shield|airport)/;
+  style.layers = style.layers.filter((l) => !drop.test(l.id));
+  for (const layer of style.layers) {
+    const paint = layer.paint || (layer.paint = {});
+    if (layer.id === 'background') paint['background-color'] = '#f7f1e5';
+    else if (layer.id === 'water') paint['fill-color'] = '#a8d8f0';
+    else if (layer.id === 'park') { paint['fill-color'] = '#cdeac0'; paint['fill-opacity'] = 0.75; paint['fill-outline-color'] = 'rgba(160,210,150,.5)'; }
+    else if (layer.id.startsWith('landcover_wood') || layer.id.startsWith('landcover_grass')) paint['fill-opacity'] = 0.35;
+    else if (layer.id === 'landuse_residential') paint['fill-color'] = 'hsla(40,45%,92%,0.55)';
+    else if (layer.id === 'building') { paint['fill-color'] = 'hsl(38,25%,90%)'; paint['fill-outline-color'] = 'hsla(38,20%,82%,0.5)'; }
+    else if (layer.type === 'line' && /casing/.test(layer.id)) paint['line-color'] = '#e3d5bd';
+    else if (layer.type === 'line' && /(motorway|trunk_primary|secondary_tertiary|_link)/.test(layer.id) && !/rail/.test(layer.id)) paint['line-color'] = '#ffffff';
+    else if (layer.type === 'symbol') {
+      paint['text-color'] = '#9a8f7d';
+      paint['text-halo-color'] = 'rgba(247,241,229,.85)';
+      paint['text-opacity'] = 0.85;
+    }
+  }
+  return style;
+}
+
 function initMap() {
-  if (state.map || typeof L === 'undefined') return;
-  state.map = L.map('map', { scrollWheelZoom: false }).setView([37.5519, 126.9918], 11);
-  state.map.attributionControl.setPrefix(false);
-  state.map.on('zoomend moveend', updatePinLabels);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    className: 'map-tiles',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(state.map);
+  if (state.map || typeof maplibregl === 'undefined') return;
+  state.mapReady = false;
+  state.map = new maplibregl.Map({
+    container: 'map',
+    style: 'https://tiles.openfreemap.org/styles/liberty',
+    center: [126.9918, 37.5519],
+    zoom: 10.6,
+    scrollZoom: false,
+    attributionControl: { compact: true },
+  });
+  state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  state.map.on('load', () => { state.mapReady = true; renderBrowse(); });
+  state.map.on('zoomend', updatePinLabels);
+  state.map.on('moveend', updatePinLabels);
+  // Swap in the softened style once fetched (markers are DOM, unaffected).
+  softMapStyle().then((style) => state.map.setStyle(style)).catch(() => {});
 }
 
 function renderBrowse() {
@@ -667,21 +704,22 @@ function renderBrowse() {
     state.markers = {};
     withCoords.forEach((p) => {
       const label = p.title.length > 12 ? `${p.title.slice(0, 12)}…` : p.title;
-      const marker = L.marker([p.lat, p.lng], {
-        icon: L.divIcon({
-          className: 'pin-icon',
-          html: `<span class="pin-dot" style="background:${catStyle(p.category).fg}"></span><span class="pin-label">${esc(label)}</span>`,
-          iconSize: null,
-          iconAnchor: [6, 6],
-        }),
-      }).addTo(state.map);
-      marker._pinLabel = label;
-      marker.bindPopup(`
+      const el = document.createElement('div');
+      el.className = 'pin-icon';
+      el.innerHTML = `<span class="pin-dot"></span><span class="pin-label">${esc(label)}</span>`;
+      const popup = new maplibregl.Popup({ offset: 14, closeButton: true }).setHTML(`
         <div class="popup-title">${esc(p.title)}</div>
         <div class="popup-meta">${esc([p.category, p.area].filter(Boolean).join(' · '))}</div>
         <div class="popup-meta">${esc(p.summary)}</div>
         <a href="${esc(p.url)}" target="_blank" rel="noopener">릴스 보기</a>`);
-      marker.on('click', () => {
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([p.lng, p.lat])
+        .setPopup(popup)
+        .addTo(state.map);
+      marker._pinLabel = label;
+      marker._lngLat = [p.lng, p.lat];
+      marker._el = el;
+      el.addEventListener('click', () => {
         let card = document.querySelector(`#browseList [data-card="${CSS.escape(p.id)}"]`);
         if (!card) {
           state.browse.limit = Math.max(state.browse.limit, list.indexOf(p) + 1);
@@ -732,7 +770,7 @@ function showPage(which) {
   if (which === 'browse') {
     initMap();
     renderBrowse();
-    if (state.map) setTimeout(() => { state.map.invalidateSize(); updatePinLabels(); }, 50);
+    if (state.map) setTimeout(() => { state.map.resize(); updatePinLabels(); }, 50);
   }
 }
 
