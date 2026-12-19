@@ -143,7 +143,7 @@ document.addEventListener('click', (e) => {
     $('#map').scrollIntoView({ behavior: 'smooth', block: 'center' });
     const marker = state.markers[id];
     if (marker && state.map) {
-      state.map.flyTo({ center: marker._lngLat, zoom: Math.max(state.map.getZoom(), 13), duration: 700 });
+      state.map.flyTo({ center: marker.getLngLat(), zoom: Math.max(state.map.getZoom(), 13), duration: 700 });
       setTimeout(() => marker.togglePopup(), 750);
     }
   }
@@ -162,7 +162,7 @@ function cardHtml(place, reasons, opts = {}) {
     place.indoor || '',
     place.price_level ? '₩'.repeat(place.price_level) : '',
   ].filter(Boolean).join(' · ');
-  const imgHtml = place.image && !place.bundle_id
+  const imgHtml = place.image
     ? `<a class="card-img-link" href="${esc(place.url)}" target="_blank" rel="noopener" aria-label="원본 릴스 보기">
         <img class="card-img" src="${esc(place.image)}" alt="" loading="lazy" onerror="this.closest('.card-img-link').remove()">
         <span class="play-overlay">${icon('play')}</span>
@@ -610,7 +610,7 @@ function updatePinLabels() {
   const container = state.map.getContainer();
   const size = { x: container.clientWidth, y: container.clientHeight };
   const entries = Object.entries(state.markers).map(([id, marker], i) => {
-    const pt = state.map.project(marker._lngLat);
+    const pt = state.map.project(marker.getLngLat());
     const mark = markOf(id);
     return { id, marker, pt, i, priority: (mark.want ? 0 : 1) + (mark.visited ? 2 : 0) };
   });
@@ -632,7 +632,7 @@ function updatePinLabels() {
   }
   const showIds = new Set(accepted.map((r) => r.id));
   for (const e of entries) {
-    e.marker._el.classList.toggle('label-on', showIds.has(e.id));
+    e.marker._pinEl.classList.toggle('label-on', showIds.has(e.id));
   }
 }
 
@@ -688,8 +688,10 @@ function renderBrowse() {
         .setPopup(popup)
         .addTo(state.map);
       marker._pinLabel = label;
-      marker._lngLat = [p.lng, p.lat];
-      marker._el = el;
+      // Never assign marker._lngLat: it is MapLibre's internal LngLat object,
+      // and replacing it with an array makes Marker._update throw
+      // "Invalid LngLat object" on every map move/zoom. Use getLngLat().
+      marker._pinEl = el;
       el.addEventListener('click', () => {
         let card = document.querySelector(`#browseList [data-card="${CSS.escape(p.id)}"]`);
         if (!card) {

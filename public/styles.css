@@ -287,7 +287,11 @@ svg.ic{width:17px; height:17px; flex:none; vertical-align:-3px}
 }
 .course-slot{font-size:15px; font-weight:800}
 /* map pins + labels (label visibility decided in JS: zoom/filter/collision) */
-.pin-icon{position:relative; width:16px; height:16px; cursor:pointer}
+/* MapLibre positions markers with .maplibregl-marker{position:absolute;top:0;left:0}
+   + transform. Do NOT set position:relative here: styles.css loads after
+   maplibre-gl.css at equal specificity, so relative would win, markers would
+   stack in normal flow, and only ~1 pin would land inside the map. */
+.pin-icon{position:absolute; top:0; left:0; width:16px; height:16px; cursor:pointer}
 .pin-dot{
   display:block; width:16px; height:16px; border-radius:999px;
   background:#2563eb; border:1.5px solid rgba(255,255,255,.9);
